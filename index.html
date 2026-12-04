@@ -564,6 +564,12 @@
     .sched-table .w-pill[draggable="true"] { cursor: grab; }
     .sched-table .w-pill[draggable="true"]:active { cursor: grabbing; }
     .cell-click.drop-target { outline: 2px dashed var(--charcoal); outline-offset: -3px; background: #f4f4f5 !important; }
+    .w-pill { position: relative; }
+    .pill-x { display: none; position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; border-radius: 50%; background: #111; color: white; font-size: 10px; line-height: 14px; text-align: center; cursor: pointer; font-weight: 700; z-index: 2; }
+    .pill-x:hover { background: #dc2626; }
+    .sched-table .w-pill:hover .pill-x { display: block; }
+    .dc-workers .pill-x { display: block; width: 16px; height: 16px; line-height: 16px; top: -7px; right: -7px; }
+    .dc-workers .w-pill { margin: 4px 6px 0 0; }
     .w-pill.brush-hit { box-shadow: 0 0 0 2px var(--charcoal); font-weight: 700; }
     .brush-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; padding: 8px 10px; border: 0.5px solid var(--border); border-radius: 10px; background: white; }
     .brush-bar.on { border-color: var(--charcoal); background: #fafafa; }
@@ -2846,6 +2852,24 @@ function OdmorRow(_ref27) {
     }
   }, "\u2715")));
 }
+
+// Esc zatvara popup (radi i kad fokus nije u polju za unos)
+function useEscClose(onClose) {
+  var ref = useRef(onClose);
+  ref.current = onClose;
+  useEffect(function () {
+    var h = function h(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        ref.current();
+      }
+    };
+    window.addEventListener('keydown', h);
+    return function () {
+      return window.removeEventListener('keydown', h);
+    };
+  }, []);
+}
 function OdmoriModal(_ref28) {
   var radnici = _ref28.radnici,
     odmori = _ref28.odmori,
@@ -2853,6 +2877,7 @@ function OdmoriModal(_ref28) {
     onUpdate = _ref28.onUpdate,
     onRemove = _ref28.onRemove,
     onClose = _ref28.onClose;
+  useEscClose(onClose);
   var byWorker = {};
   odmori.forEach(function (o) {
     (byWorker[o.radnik] = byWorker[o.radnik] || []).push(o);
@@ -2929,6 +2954,7 @@ function CellEditor(_ref29) {
     var _inputRef$current;
     (_inputRef$current = inputRef.current) === null || _inputRef$current === void 0 || _inputRef$current.focus();
   }, []);
+  useEscClose(onClose);
 
   // Pozicioniraj popup uz kliknutu ćeliju (fallback: centar), uvek unutar ekrana
   React.useLayoutEffect(function () {
@@ -2988,11 +3014,7 @@ function CellEditor(_ref29) {
     }));
   };
   var handleKey = function handleKey(e) {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      onClose();
-      return;
-    }
+    if (e.key === 'Escape') return; // hvata useEscClose
     if (e.key === 'Tab') {
       e.preventDefault();
       onNext ? onNext() : onClose();
@@ -3875,6 +3897,22 @@ function RasporedModule() {
       title: 'Prevuci na drugo ime da ih zameniš, ili na prazno polje da premestiš'
     };
   };
+  // × na imenu: briše radnika iz tog polja bez otvaranja popupa
+  var pillX = function pillX(ds, field, name) {
+    return /*#__PURE__*/React.createElement("span", {
+      className: "pill-x",
+      title: "Skloni ".concat(name),
+      draggable: false,
+      onClick: function onClick(e) {
+        e.stopPropagation();
+        var d = cloneDay(ds);
+        d[field] = d[field].filter(function (w) {
+          return w !== name;
+        });
+        writeDays(_defineProperty({}, ds, d));
+      }
+    }, "\xD7");
+  };
   var cellCls = function cellCls(ds, field) {
     return dropKey === ds + '|' + field ? ' drop-target' : '';
   };
@@ -4385,7 +4423,7 @@ function RasporedModule() {
         return /*#__PURE__*/React.createElement("span", _objectSpread({
           key: j,
           className: "w-pill ".concat(f.smena).concat(done.includes(w) ? ' done' : '').concat(pillCls(w))
-        }, pillDnd(ds, f.key, w)), w);
+        }, pillDnd(ds, f.key, w)), w, pillX(ds, f.key, w));
       })) : /*#__PURE__*/React.createElement("span", {
         className: "muted-cell"
       }, "\u2014"));
@@ -4400,7 +4438,7 @@ function RasporedModule() {
       return /*#__PURE__*/React.createElement("span", _objectSpread({
         key: j,
         className: "w-pill ms".concat(done.includes(w) ? ' done' : '').concat(pillCls(w))
-      }, pillDnd(ds, 'ms', w)), w);
+      }, pillDnd(ds, 'ms', w)), w, pillX(ds, 'ms', w));
     })) : /*#__PURE__*/React.createElement("span", {
       className: "muted-cell"
     }, "\u2014")), /*#__PURE__*/React.createElement("td", _objectSpread({
@@ -4417,7 +4455,7 @@ function RasporedModule() {
         className: "w-pill off".concat(done.includes(o.name) ? ' done' : '').concat(pillCls(o.name))
       }, manual ? pillDnd(ds, 'off', o.name) : {}), {}, {
         title: o.tip === 'more' ? 'More' : o.tip === 'odmor' ? 'Odmor' : undefined
-      }), o.name, o.tip ? ' ' + (o.tip === 'more' ? '🌴' : '🧳') : '');
+      }), o.name, o.tip ? ' ' + (o.tip === 'more' ? '🌴' : '🧳') : '', manual && pillX(ds, 'off', o.name));
     })) : /*#__PURE__*/React.createElement("span", {
       className: "muted-cell"
     }, "\u2014")), /*#__PURE__*/React.createElement("td", null, /*#__PURE__*/React.createElement("div", {
@@ -4530,7 +4568,7 @@ function RasporedModule() {
         return /*#__PURE__*/React.createElement("span", {
           key: j,
           className: "w-pill ".concat(cls).concat(done.includes(o.name) ? ' done' : '').concat(pillCls(o.name))
-        }, o.name, o.tip ? ' ' + (o.tip === 'more' ? '🌴' : '🧳') : '');
+        }, o.name, o.tip ? ' ' + (o.tip === 'more' ? '🌴' : '🧳') : '', (d[field] || []).includes(o.name) && pillX(ds, field, o.name));
       }) : /*#__PURE__*/React.createElement("span", {
         className: "muted-cell"
       }, "\u2014"), /*#__PURE__*/React.createElement("span", {
